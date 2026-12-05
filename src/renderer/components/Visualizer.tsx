@@ -42,22 +42,43 @@ export default function Visualizer(): JSX.Element | null {
     const maxHeight = H - 6
     const barW = (W - ACCURACY * SPACING) / ACCURACY
 
+    // 对数频率分箱（50Hz~16kHz）：线性映射会把 >11kHz 挤到右半屏，而音乐在那里几乎没有能量，
+    // 导致右半边永远不动；对数分箱让低频/中频/高频各占可见份额（参考 web audio visualizer 通用做法）
+    const sampleRate = analyser.context.sampleRate
+    const nyquist = sampleRate / 2
+    const binCount = analyser.frequencyBinCount
+    const F_MIN = 50
+    const F_MAX = 16000
+    const ratio = F_MAX / F_MIN
+    const binRanges: Array<[number, number]> = []
+    for (let i = 0; i < ACCURACY; i++) {
+      const f0 = F_MIN * Math.pow(ratio, i / ACCURACY)
+      const f1 = F_MIN * Math.pow(ratio, (i + 1) / ACCURACY)
+      const b0 = Math.max(0, Math.min(binCount - 1, Math.floor((f0 / nyquist) * binCount)))
+      const b1 = Math.max(b0 + 1, Math.min(binCount, Math.floor((f1 / nyquist) * binCount)))
+      binRanges.push([b0, b1])
+    }
+
+    // 约 30fps 重绘：频谱不需要 60fps，省 CPU 也避免视觉抖动
+    const FRAME_MS = 33
+    let lastDraw = 0
+
     const draw = (): void => {
       raf = requestAnimationFrame(draw)
+      const now = performance.now()
+      if (now - lastDraw < FRAME_MS) return
+      lastDraw = now
+
       analyser.getByteFrequencyData(freqData)
       ctx.clearRect(0, 0, W, H)
 
-      const bins = freqData.length
       for (let i = 0; i < ACCURACY; i++) {
-        // 指数分箱：从左（低频）到右（高频），低频细节多、高频拉伸，避免右侧一条 1px 线
-        const start = Math.floor(Math.pow(bins, i / ACCURACY))
-        const end = Math.max(start + 1, Math.floor(Math.pow(bins, (i + 1) / ACCURACY)))
+        const [b0, b1] = binRanges[i]
         let sum = 0
-        let cnt = 0
-        for (let j = start; j < Math.min(bins, end); j++) { sum += freqData[j]; cnt++ }
-        const value = cnt > 0 ? sum / cnt : 0
+        for (let j = b0; j < b1; j++) sum += freqData[j]
+        const value = sum / Math.max(1, b1 - b0)
 
-        // 真实频谱：高度只由该频段能量决定，底部对齐，不做对称/包络
+        // 每根条高度只由对应频段能量决定，底部对齐
         let h = (value / 255) * maxHeight
         h = h < MIN_HEIGHT ? MIN_HEIGHT : h
 
