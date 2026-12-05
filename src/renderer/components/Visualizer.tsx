@@ -61,8 +61,10 @@ export default function Visualizer(): JSX.Element | null {
     // 约 30fps 重绘：频谱不需要 60fps，省 CPU 也避免视觉抖动
     const FRAME_MS = 33
     let lastDraw = 0
-    // 滚动峰值（归一化用）：缓慢衰减，最低保持一个基线，避免安静时把噪声放大成满屏
+    // 全局滚动峰值（归一化用）+ 每段峰值保持线（falling peaks，主流频谱分析器标志性效果）
     let peak = 90
+    const peakHold = new Float32Array(ACCURACY)
+    const PEAK_DECAY = 0.7 // 峰值线每帧下落像素
 
     const draw = (): void => {
       raf = requestAnimationFrame(draw)
@@ -90,16 +92,18 @@ export default function Visualizer(): JSX.Element | null {
         smoothed[i] = prev * 0.2 + values[i] * 0.6 + next * 0.2
       }
 
-      // 滚动峰值归一化（主流播放器做法）：让频谱填满高度、起伏明显；
-      // 峰值缓慢衰减，且不低于基线，避免安静时也顶满
+      // 直白频谱（straight spectrum）：全局峰值归一化，忠实保留频段能量形状
       let frameMax = 0
       for (let i = 0; i < ACCURACY; i++) frameMax = Math.max(frameMax, smoothed[i])
       peak = Math.max(frameMax * 1.15, 90, peak * 0.95)
 
       for (let i = 0; i < ACCURACY; i++) {
-        // 每根条高度只由对应频段能量决定，底部对齐
         let h = Math.min(1, smoothed[i] / peak) * maxHeight
         h = h < MIN_HEIGHT ? MIN_HEIGHT : h
+
+        // 峰值保持：跟上涨、缓慢下落
+        if (h > peakHold[i]) peakHold[i] = h
+        else peakHold[i] = Math.max(0, peakHold[i] - PEAK_DECAY)
 
         const left = i * (barW + SPACING)
         const top = H - h
@@ -110,6 +114,12 @@ export default function Visualizer(): JSX.Element | null {
         ctx.fillStyle = grad
 
         ctx.fillRect(left, top, barW, h)
+
+        // 峰值线（亮色短线，缓慢下落）
+        if (peakHold[i] > 1.5) {
+          ctx.fillStyle = colorsRef.current.bright
+          ctx.fillRect(left, H - peakHold[i] - 2, barW, 2)
+        }
       }
     }
     draw()
