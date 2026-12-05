@@ -3,8 +3,8 @@ import { useAudioGraphStore } from '../stores/audioGraphStore'
 import { useThemeStore, lightenHex, darkenHex } from '../stores/themeStore'
 import { useSkinStore } from '../stores/skinStore'
 
-// 与 vudio.js 默认参数对齐
-const ACCURACY = 128
+// 条数（主流可视化多在 32~64 之间，128 太碎）
+const ACCURACY = 64
 const MIN_HEIGHT = 1
 const SPACING = 1
 
@@ -61,6 +61,8 @@ export default function Visualizer(): JSX.Element | null {
     // 约 30fps 重绘：频谱不需要 60fps，省 CPU 也避免视觉抖动
     const FRAME_MS = 33
     let lastDraw = 0
+    // 滚动峰值（归一化用）：缓慢衰减，最低保持一个基线，避免安静时把噪声放大成满屏
+    let peak = 90
 
     const draw = (): void => {
       raf = requestAnimationFrame(draw)
@@ -88,9 +90,15 @@ export default function Visualizer(): JSX.Element | null {
         smoothed[i] = prev * 0.2 + values[i] * 0.6 + next * 0.2
       }
 
+      // 滚动峰值归一化（主流播放器做法）：让频谱填满高度、起伏明显；
+      // 峰值缓慢衰减，且不低于基线，避免安静时也顶满
+      let frameMax = 0
+      for (let i = 0; i < ACCURACY; i++) frameMax = Math.max(frameMax, smoothed[i])
+      peak = Math.max(frameMax * 1.15, 90, peak * 0.95)
+
       for (let i = 0; i < ACCURACY; i++) {
         // 每根条高度只由对应频段能量决定，底部对齐
-        let h = (smoothed[i] / 255) * maxHeight
+        let h = Math.min(1, smoothed[i] / peak) * maxHeight
         h = h < MIN_HEIGHT ? MIN_HEIGHT : h
 
         const left = i * (barW + SPACING)
