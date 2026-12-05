@@ -50,13 +50,12 @@ export default function Visualizer(): JSX.Element | null {
     const F_MIN = 50
     const F_MAX = 16000
     const ratio = F_MAX / F_MIN
-    const binRanges: Array<[number, number]> = []
+    // 每根条取中心频率对应的 bin 浮点位置；低频区间窄于一个 bin 时，
+    // 取整会多根条落到同一 bin 形成“阶梯”，所以用浮点位置在相邻 bin 间线性插值
+    const binCenters: number[] = []
     for (let i = 0; i < ACCURACY; i++) {
-      const f0 = F_MIN * Math.pow(ratio, i / ACCURACY)
-      const f1 = F_MIN * Math.pow(ratio, (i + 1) / ACCURACY)
-      const b0 = Math.max(0, Math.min(binCount - 1, Math.floor((f0 / nyquist) * binCount)))
-      const b1 = Math.max(b0 + 1, Math.min(binCount, Math.floor((f1 / nyquist) * binCount)))
-      binRanges.push([b0, b1])
+      const f = F_MIN * Math.pow(ratio, (i + 0.5) / ACCURACY)
+      binCenters.push((f / nyquist) * binCount)
     }
 
     // 约 30fps 重绘：频谱不需要 60fps，省 CPU 也避免视觉抖动
@@ -72,14 +71,26 @@ export default function Visualizer(): JSX.Element | null {
       analyser.getByteFrequencyData(freqData)
       ctx.clearRect(0, 0, W, H)
 
+      // 先取值，再做一次空间平滑：相邻频段本身能量相近 + 8 位量化，
+      // 直接画会出现“平台/台阶”；滑动平均把台阶抹成连续曲线
+      const values = new Float32Array(ACCURACY)
       for (let i = 0; i < ACCURACY; i++) {
-        const [b0, b1] = binRanges[i]
-        let sum = 0
-        for (let j = b0; j < b1; j++) sum += freqData[j]
-        const value = sum / Math.max(1, b1 - b0)
+        const idx = binCenters[i]
+        const lo = Math.max(0, Math.min(binCount - 1, Math.floor(idx)))
+        const hi = Math.max(0, Math.min(binCount - 1, Math.ceil(idx)))
+        const t = idx - lo
+        values[i] = freqData[lo] * (1 - t) + freqData[hi] * t
+      }
+      const smoothed = new Float32Array(ACCURACY)
+      for (let i = 0; i < ACCURACY; i++) {
+        const prev = values[Math.max(0, i - 1)]
+        const next = values[Math.min(ACCURACY - 1, i + 1)]
+        smoothed[i] = prev * 0.2 + values[i] * 0.6 + next * 0.2
+      }
 
+      for (let i = 0; i < ACCURACY; i++) {
         // 每根条高度只由对应频段能量决定，底部对齐
-        let h = (value / 255) * maxHeight
+        let h = (smoothed[i] / 255) * maxHeight
         h = h < MIN_HEIGHT ? MIN_HEIGHT : h
 
         const left = i * (barW + SPACING)

@@ -66,12 +66,12 @@ export default function AudioEngine(): JSX.Element {
       const ctx = new Ctor()
       const source = ctx.createMediaElementSource(audio)
       const analyser = ctx.createAnalyser()
-      // 2048 → 1024 个频段（约 23Hz/段），低频才有足够分辨率做对数分箱
-      analyser.fftSize = 2048
+      // 4096 → 2048 个频段（约 12Hz/段），低频的显示条才有足够分辨率、避免相邻条落在同一 bin
+      analyser.fftSize = 4096
       analyser.smoothingTimeConstant = 0.8
-      // 动态范围更适合音乐：把 -85~-25dB 映射到 0~255，避免低频饱和、高频贴地
-      analyser.minDecibels = -85
-      analyser.maxDecibels = -25
+      // 动态范围更适合音乐：把 -90~-20dB 映射到 0~255，避免低频失真饱和/高频贴地
+      analyser.minDecibels = -90
+      analyser.maxDecibels = -20
       const volumeGain = ctx.createGain()
       volumeGain.gain.value = usePlayerStore.getState().volume
       filtersRef.current = EQ_BANDS.map((freq) => {
