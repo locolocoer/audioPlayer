@@ -32,8 +32,6 @@ if (process.env.FEIYU_TEST_USERDATA) {
   app.setPath('userData', process.env.FEIYU_TEST_USERDATA)
 }
 
-const MAX_WINDOW_WIDTH = 1600
-
 let mainWindow: BrowserWindow | null = null
 let miniWindow: BrowserWindow | null = null
 let lyricsWindow: BrowserWindow | null = null
@@ -71,7 +69,26 @@ function loadWindowState(): { width?: number; height?: number; x?: number; y?: n
   try {
     const raw = fs.readFileSync(windowStatePath(), 'utf-8')
     const s = JSON.parse(raw)
-    if (s && s.width && s.height) return s
+    if (!s || !s.width || !s.height) return {}
+    const { workArea } = screen.getPrimaryDisplay()
+    // 全屏/最大化留下的尺寸（≈屏幕大小）：不恢复，改用默认窗口，避免“一启动就顶满屏幕”
+    const looksFull = s.width >= workArea.width - 8 || s.height >= workArea.height - 8
+    if (looksFull) {
+      const width = Math.min(1200, workArea.width)
+      const height = Math.min(800, workArea.height)
+      return {
+        width,
+        height,
+        x: workArea.x + Math.round((workArea.width - width) / 2),
+        y: workArea.y + Math.round((workArea.height - height) / 2)
+      }
+    }
+    // 其余情况：尺寸与位置都夹在屏幕工作区内，避免窗口跑到屏幕外/超出范围
+    const width = Math.min(Math.max(800, s.width), workArea.width)
+    const height = Math.min(Math.max(600, s.height), workArea.height)
+    const x = Math.max(workArea.x, Math.min(typeof s.x === 'number' ? s.x : workArea.x, workArea.x + workArea.width - width))
+    const y = Math.max(workArea.y, Math.min(typeof s.y === 'number' ? s.y : workArea.y, workArea.y + workArea.height - height))
+    return { width, height, x, y }
   } catch { /* ignore */ }
   return {}
 }
@@ -257,13 +274,13 @@ function createWindow(): void {
   const iconPath = findResourceFile('icon.ico')
   const saved = loadWindowState()
   mainWindow = new BrowserWindow({
-    width: Math.min(saved.width || 1200, MAX_WINDOW_WIDTH),
+    // 不再限制最大宽度：宽屏（1920/2K/4K）下最大化/全屏时窗口应占满屏幕
+    width: saved.width || 1200,
     height: saved.height || 800,
     x: saved.x,
     y: saved.y,
     minWidth: 800,
     minHeight: 600,
-    maxWidth: MAX_WINDOW_WIDTH,
     title: '飞鱼音乐',
     icon: iconPath ?? undefined,
     frame: false,
@@ -422,14 +439,8 @@ function registerWindowIpc(): void {
 
   ipcMain.handle('window:setFullscreen', (_e, fullscreen: boolean) => {
     if (mainWindow && !mainWindow.isDestroyed()) {
-      if (fullscreen) {
-        // 全屏时移除最大宽度限制，避免全屏歌词宽度被 1600px 上限卡住
-        mainWindow.setMaximumSize(100000, 100000)
-        mainWindow.setFullScreen(true)
-      } else {
-        mainWindow.setFullScreen(false)
-        mainWindow.setMaximumSize(MAX_WINDOW_WIDTH, 100000)
-      }
+      // 已不再限制最大宽度，直接切换全屏即可
+      mainWindow.setFullScreen(fullscreen)
       return true
     }
     return false
