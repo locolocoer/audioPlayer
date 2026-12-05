@@ -6,7 +6,12 @@ export interface UpdateNote {
 }
 
 export const UPDATE_NOTES: Record<string, UpdateNote> = {
-  '1.7.1': {
+  '1.7.2': {
+    fixed: [
+      '频谱可视化改为真实频段分布：去掉对称镜像与两侧渐矮包络，从左到右低频→高频、底部对齐，条形随音乐真实跳动（不再永远中间高）；高频用指数分箱避免右侧变成一条细线'
+    ]
+  },
+'1.7.1': {
     fixed: [
       '修复音乐库搜索框被工具栏挤压导致占位文字显示不全'
     ],
