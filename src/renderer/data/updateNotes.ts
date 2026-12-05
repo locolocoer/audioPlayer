@@ -6,7 +6,12 @@ export interface UpdateNote {
 }
 
 export const UPDATE_NOTES: Record<string, UpdateNote> = {
-  '1.7.3': {
+  '1.7.4': {
+    fixed: [
+      '修复宽屏下窗口最大化/全屏无法占满、以及窗口超出屏幕的问题（移除 1600px 最大宽度限制，窗口状态按屏幕工作区夹取）'
+    ]
+  },
+'1.7.3': {
     changed: [
       '频谱可视化重做：分析器 fftSize 4096、对数频率分箱（50Hz–16kHz）、浮点插值 + 空间平滑，64 根条全局归一化，新增峰值衰落线（falling peaks），效果对齐主流频谱分析器'
     ]
