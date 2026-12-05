@@ -40,7 +40,6 @@ export default function Visualizer(): JSX.Element | null {
     const W = canvas.width
     const H = canvas.height
     const maxHeight = H - 6
-    const half = ACCURACY / 2
     const barW = (W - ACCURACY * SPACING) / ACCURACY
 
     const draw = (): void => {
@@ -48,40 +47,29 @@ export default function Visualizer(): JSX.Element | null {
       analyser.getByteFrequencyData(freqData)
       ctx.clearRect(0, 0, W, H)
 
-      // vudio.js __rebuildData（horizontalAlign = 'center'）
-      const ordered = [
-        ...Array.from(freqData).reverse().splice(half, half),
-        ...Array.from(freqData).splice(0, half)
-      ]
-
+      const bins = freqData.length
       for (let i = 0; i < ACCURACY; i++) {
-        const value = ordered[i]
+        // 指数分箱：从左（低频）到右（高频），低频细节多、高频拉伸，避免右侧一条 1px 线
+        const start = Math.floor(Math.pow(bins, i / ACCURACY))
+        const end = Math.max(start + 1, Math.floor(Math.pow(bins, (i + 1) / ACCURACY)))
+        let sum = 0
+        let cnt = 0
+        for (let j = start; j < Math.min(bins, end); j++) { sum += freqData[j]; cnt++ }
+        const value = cnt > 0 ? sum / cnt : 0
 
-        // vudio.js prettify：两侧渐矮的包络
-        let maxH: number
-        if (i <= half) {
-          maxH = (1 - (half - 1 - i) / half) * maxHeight
-        } else {
-          maxH = (1 - (i - half) / half) * maxHeight
-        }
-
-        let h = (value / 256) * maxH
+        // 真实频谱：高度只由该频段能量决定，底部对齐，不做对称/包络
+        let h = (value / 255) * maxHeight
         h = h < MIN_HEIGHT ? MIN_HEIGHT : h
 
         const left = i * (barW + SPACING)
-        const top = (H - h) / 2 // vudio.js verticalAlign = 'middle'
+        const top = H - h
 
-        // 颜色渐变（跟随强调色）
-        const grad = ctx.createLinearGradient(left, top, left, top + h)
+        const grad = ctx.createLinearGradient(left, top, left, H)
         grad.addColorStop(0, colorsRef.current.bright)
         grad.addColorStop(1, colorsRef.current.dark)
         ctx.fillStyle = grad
 
-        // vudio.js fadeSide：两侧渐隐
-        ctx.globalAlpha = i <= half ? 1 - (half - 1 - i) / half : 1 - (i - half) / half
-
         ctx.fillRect(left, top, barW, h)
-        ctx.globalAlpha = 1
       }
     }
     draw()
