@@ -6,7 +6,12 @@ export interface UpdateNote {
 }
 
 export const UPDATE_NOTES: Record<string, UpdateNote> = {
-  '1.7.4': {
+  '1.7.5': {
+    added: [
+      '频谱自适应频率范围：按当前音频的有效上限自动收窄显示范围，高频不空转、低频解析更细'
+    ]
+  },
+'1.7.4': {
     fixed: [
       '修复宽屏下窗口最大化/全屏无法占满、以及窗口超出屏幕的问题（移除 1600px 最大宽度限制，窗口状态按屏幕工作区夹取）'
     ]
