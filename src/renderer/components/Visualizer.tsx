@@ -42,21 +42,28 @@ export default function Visualizer(): JSX.Element | null {
     const maxHeight = H - 6
     const barW = (W - ACCURACY * SPACING) / ACCURACY
 
-    // 对数频率分箱（50Hz~16kHz）：线性映射会把 >11kHz 挤到右半屏，而音乐在那里几乎没有能量，
-    // 导致右半边永远不动；对数分箱让低频/中频/高频各占可见份额（参考 web audio visualizer 通用做法）
+    // 对数频率分箱：下限固定 50Hz，上限自适应（见 draw 中的自适应逻辑）。
+    // 固定 50Hz~16kHz 时，高频能量弱的歌右侧全程不动、低频又分不到多少条；
+    // 按当前音频的有效上限收窄范围，能让各频段都有变化、低频解析更细。
     const sampleRate = analyser.context.sampleRate
     const nyquist = sampleRate / 2
     const binCount = analyser.frequencyBinCount
     const F_MIN = 50
-    const F_MAX = 16000
-    const ratio = F_MAX / F_MIN
+    const F_MAX_LIMIT = 16000
+    const ENERGY_THRESHOLD = 40 // 0~255，判断某个频段“有没有能量”
+    let adaptiveMax = F_MAX_LIMIT // 当前显示上限（平滑跟随）
+    const binCenters = new Float64Array(ACCURACY)
+
     // 每根条取中心频率对应的 bin 浮点位置；低频区间窄于一个 bin 时，
     // 取整会多根条落到同一 bin 形成“阶梯”，所以用浮点位置在相邻 bin 间线性插值
-    const binCenters: number[] = []
-    for (let i = 0; i < ACCURACY; i++) {
-      const f = F_MIN * Math.pow(ratio, (i + 0.5) / ACCURACY)
-      binCenters.push((f / nyquist) * binCount)
+    const computeBinCenters = (fMax: number): void => {
+      const ratio = fMax / F_MIN
+      for (let i = 0; i < ACCURACY; i++) {
+        const f = F_MIN * Math.pow(ratio, (i + 0.5) / ACCURACY)
+        binCenters[i] = (f / nyquist) * binCount
+      }
     }
+    computeBinCenters(F_MAX_LIMIT)
 
     // 约 30fps 重绘：频谱不需要 60fps，省 CPU 也避免视觉抖动
     const FRAME_MS = 33
@@ -74,6 +81,17 @@ export default function Visualizer(): JSX.Element | null {
 
       analyser.getByteFrequencyData(freqData)
       ctx.clearRect(0, 0, W, H)
+
+      // —— 自适应频率上限：从高频往低频找第一个有能量的频段，
+      // 显示范围收到它的 1.25 倍，并平滑跟随（避免范围来回跳）
+      let upperBin = 0
+      for (let b = binCount - 1; b >= 0; b--) {
+        if (freqData[b] > ENERGY_THRESHOLD) { upperBin = b; break }
+      }
+      const upperFreq = Math.max(1000, (upperBin / binCount) * nyquist)
+      const targetMax = Math.min(F_MAX_LIMIT, Math.max(2000, upperFreq * 1.25))
+      adaptiveMax = adaptiveMax * 0.97 + targetMax * 0.03
+      computeBinCenters(adaptiveMax)
 
       // 先取值，再做一次空间平滑：相邻频段本身能量相近 + 8 位量化，
       // 直接画会出现“平台/台阶”；滑动平均把台阶抹成连续曲线
