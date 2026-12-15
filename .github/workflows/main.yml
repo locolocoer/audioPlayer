@@ -93,7 +93,12 @@ jobs:
               fi
             fi
             if [ "${{ matrix.ffmpeg_archive }}" = "zip" ]; then
-              unzip -q -o "$RUNNER_TEMP/ffmpeg.pkg" -d "$RUNNER_TEMP/ffmpeg"
+              if command -v unzip >/dev/null 2>&1; then
+                unzip -q -o "$RUNNER_TEMP/ffmpeg.pkg" -d "$RUNNER_TEMP/ffmpeg"
+              else
+                echo "unzip not found, falling back to PowerShell Expand-Archive"
+                powershell -NoProfile -Command 'Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "ffmpeg.pkg") -DestinationPath (Join-Path $env:RUNNER_TEMP "ffmpeg") -Force'
+              fi
             else
               tar -xf "$RUNNER_TEMP/ffmpeg.pkg" -C "$RUNNER_TEMP/ffmpeg"
             fi
