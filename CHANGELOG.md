@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.8.0] - 2026-12-15
+
+### Security
+- Electron 31.7.7 升级到 45.7.0：清除 critical 级漏洞（ASAR Integrity Bypass、AppleScript 注入、Service Worker 伪造 IPC 等 10+ 条）
+- vitest / @vitest/coverage-v8 4.1.11 升级到 5.1.2：清除 moderate 级漏洞
+- electron-builder 26.15.3 升级到 26.18.0：清除 brace-expansion high 级漏洞
+
+### Changed
+- Electron 二进制升级至 45.7.0（兼容性已用 143 项测试 + E2E 验证）
+
 ## [1.7.5] - 2026-12-06
 
 ### Added

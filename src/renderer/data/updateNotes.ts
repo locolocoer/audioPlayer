@@ -6,7 +6,12 @@ export interface UpdateNote {
 }
 
 export const UPDATE_NOTES: Record<string, UpdateNote> = {
-  '1.7.5': {
+  '1.8.0': {
+    changed: [
+      '底层依赖升级：Electron 31→45（修复多项 critical 级安全漏洞）、vitest 5、electron-builder 26.18；功能与界面不变'
+    ]
+  },
+'1.7.5': {
     added: [
       '频谱自适应频率范围：按当前音频的有效上限自动收窄显示范围，高频不空转、低频解析更细'
     ]
