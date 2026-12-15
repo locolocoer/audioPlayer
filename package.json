@@ -42,15 +42,15 @@
     "@types/react-dom": "^19.2.5",
     "@types/sql.js": "^1.4.9",
     "@vitejs/plugin-react": "^5.2.0",
-    "@vitest/coverage-v8": "^4.1.11",
-    "electron": "^31.3.1",
-    "electron-builder": "^26.15.3",
+    "@vitest/coverage-v8": "^5.1.2",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^5.0.0",
     "jsdom": "^26.1.0",
     "playwright": "^1.62.1",
     "sharp": "^0.35.4",
     "typescript": "^5.9.3",
     "vite": "^7.3.6",
-    "vitest": "^4.1.11"
+    "vitest": "^5.1.2"
   }
 }
