@@ -73,7 +73,35 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: sudo apt-get update && sudo apt-get install -y fakeroot
 
-      - name: Bundle platform ffmpeg
+      - name: Bundle platform ffmpeg (windows)
+        if: matrix.name == 'windows'
+        shell: pwsh
+        run: |
+          $out = "${{ matrix.ffmpeg_out }}"
+          if (Test-Path $out) { Write-Host "ffmpeg already bundled"; exit 0 }
+          $tmp = Join-Path $env:RUNNER_TEMP "ffmpeg.pkg"
+          $dest = Join-Path $env:RUNNER_TEMP "ffmpeg"
+          $sources = @("${{ matrix.ffmpeg_url }}", "${{ matrix.ffmpeg_url_backup }}") | Where-Object { $_ }
+          $ok = $false
+          foreach ($u in $sources) {
+            try {
+              Write-Host "downloading $u"
+              Invoke-WebRequest -Uri $u -OutFile $tmp -UseBasicParsing -TimeoutSec 600
+              $ok = $true
+              break
+            } catch {
+              Write-Host "download failed: $($_.Exception.Message)"
+            }
+          }
+          if (-not $ok) { throw "ffmpeg download failed" }
+          Expand-Archive -Path $tmp -DestinationPath $dest -Force
+          $bin = Get-ChildItem $dest -Recurse -Filter "ffmpeg.exe" | Select-Object -First 1
+          if (-not $bin) { throw "ffmpeg.exe not found in archive" }
+          Copy-Item $bin.FullName $out -Force
+          Write-Host "ffmpeg bundled: $out ($($bin.Length) bytes)"
+
+      - name: Bundle platform ffmpeg (linux)
+        if: matrix.name != 'windows'
         shell: bash
         run: |
           set -e
@@ -92,17 +120,8 @@ jobs:
                 exit 1
               fi
             fi
-            if [ "${{ matrix.ffmpeg_archive }}" = "zip" ]; then
-              if command -v unzip >/dev/null 2>&1; then
-                unzip -q -o "$RUNNER_TEMP/ffmpeg.pkg" -d "$RUNNER_TEMP/ffmpeg"
-              else
-                echo "unzip not found, falling back to PowerShell Expand-Archive"
-                powershell -NoProfile -Command 'Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "ffmpeg.pkg") -DestinationPath (Join-Path $env:RUNNER_TEMP "ffmpeg") -Force'
-              fi
-            else
-              tar -xf "$RUNNER_TEMP/ffmpeg.pkg" -C "$RUNNER_TEMP/ffmpeg"
-            fi
-            BIN="$(find "$RUNNER_TEMP/ffmpeg" -type f \( -name 'ffmpeg' -o -name 'ffmpeg.exe' \) | head -n 1)"
+            tar -xf "$RUNNER_TEMP/ffmpeg.pkg" -C "$RUNNER_TEMP/ffmpeg"
+            BIN="$(find "$RUNNER_TEMP/ffmpeg" -type f -name 'ffmpeg' | head -n 1)"
             if [ -z "$BIN" ]; then
               echo "::error::ffmpeg binary not found in archive"
               exit 1
