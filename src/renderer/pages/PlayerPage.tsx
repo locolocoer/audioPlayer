@@ -9,7 +9,9 @@ import { useVisualizerStore } from '../stores/visualizerStore'
 import Equalizer from '../components/Equalizer'
 import Visualizer from '../components/Visualizer'
 import Modal from '../components/Modal'
-import { parseLrc, activeLyricIndex } from '../utils/lrc'
+import LyricsView from '../components/LyricsView'
+import FullscreenLyrics from '../components/FullscreenLyrics'
+import { parseLrc } from '../utils/lrc'
 import { isLyricsInTargetLang } from '../utils/lyricsLang'
 import { getCoverCached, setCoverCached, coverCacheKey } from '../utils/coverCache'
 import { useT, useI18nStore } from '../i18n'
@@ -18,8 +20,6 @@ export default function PlayerPage(): JSX.Element {
   const t = useT()
   const navigate = useNavigate()
   const currentTrack = usePlayerStore((s) => s.currentTrack)
-  const currentTime = usePlayerStore((s) => s.currentTime)
-  const duration = usePlayerStore((s) => s.duration)
   const lyricsFontSize = useLyricsStyleStore((s) => s.fontSize)
   const lyricsAlign = useLyricsStyleStore((s) => s.align)
   const skin = useSkinStore((s) => s.skin)
@@ -49,7 +49,6 @@ export default function PlayerPage(): JSX.Element {
   // 歌词翻译缓存：按歌曲（webdavId+path）缓存译文，开关/切回同一首歌不重复请求 AI
   const transCache = useRef(new Map<string, string[]>())
   const loadedRef = useRef(0)
-  const activeIdxRef = useRef(-1)
   // 切歌竞态守卫：每次换歌递增，异步回调只接受最新一代的结果
   const loadGenRef = useRef(0)
 
@@ -84,25 +83,6 @@ export default function PlayerPage(): JSX.Element {
   }, [])
 
   const lyrics = useMemo(() => parseLrc(lrcText), [lrcText])
-  const activeIndex = useMemo(() => activeLyricIndex(lyrics, currentTime), [lyrics, currentTime])
-  // 逐字高亮只在全屏歌词下需要，非全屏跳过计算（每 250ms 一次，省无谓开销）
-  const litCount = useMemo(() => {
-    if (!fullscreenLyrics || activeIndex < 0) return 0
-    const start = lyrics[activeIndex].time
-    const next = activeIndex + 1 < lyrics.length ? lyrics[activeIndex + 1].time : start + 5000
-    const span = Math.max(0.1, next - start)
-    return Math.floor(Math.max(0, Math.min(1, (currentTime - start) / span)) * Array.from(lyrics[activeIndex].text).length)
-  }, [fullscreenLyrics, lyrics, activeIndex, currentTime])
-
-  // 歌词行缓存：activeIndex 不变时（500ms 内大多数时间）复用上次的 JSX，避免每帧重建
-  const lyricsLines = useMemo(() => lyrics.map((line, idx) => (
-    <div key={idx} data-idx={idx} className={`lyrics-line${activeIndex === idx ? ' active' : ''}`}>
-      <span>{line.text}</span>
-      {translateOn && translatedLines && translatedLines[idx] && (
-        <span className="lyrics-trans">{translatedLines[idx]}</span>
-      )}
-    </div>
-  )), [lyrics, activeIndex, translateOn, translatedLines])
 
   const configs = useMusicStore((s) => s.configs)
   const isLocalTrack = currentTrack ? configs.find((c) => c.id === currentTrack.webdavId)?.sourceType === 'local' : false
@@ -171,19 +151,6 @@ export default function PlayerPage(): JSX.Element {
     }
   }
 
-  const lyricsRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (activeIndex < 0) return
-    const el = lyricsRef.current?.querySelector(`[data-idx="${activeIndex}"]`) as HTMLElement
-    el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  }, [activeIndex])
-
-  useEffect(() => {
-    if (activeIndex < 0 || activeIndex === activeIdxRef.current) return
-    activeIdxRef.current = activeIndex
-  }, [activeIndex])
-
   useEffect(() => {
     setCoverUrl('')
     setLrcText('')
@@ -198,7 +165,6 @@ export default function PlayerPage(): JSX.Element {
       } catch { /* ignore */ }
     }
     loadedRef.current = 0
-    activeIdxRef.current = -1
     loadGenRef.current++
     // 切歌重置歌词翻译开关
     setTranslateOn(false)
@@ -388,15 +354,13 @@ export default function PlayerPage(): JSX.Element {
           {visualizerEnabled && <Visualizer />}
           {lyrics.length > 0 ? (
             <>
-              <div
-                className="lyrics-container"
-                ref={lyricsRef}
-                style={{ fontSize: lyricsFontSize, textAlign: lyricsAlign }}
-              >
-                <div className="lyrics-spacer" />
-                {lyricsLines}
-                <div className="lyrics-spacer" />
-              </div>
+              <LyricsView
+                lyrics={lyrics}
+                translateOn={translateOn}
+                translatedLines={translatedLines}
+                fontSize={lyricsFontSize}
+                align={lyricsAlign}
+              />
               <div className="lyrics-actions">
                 {isLocalTrack && lrcFromOnline && (
                   <button className="lyrics-btn" onClick={saveLrc}>
@@ -461,33 +425,14 @@ export default function PlayerPage(): JSX.Element {
       </div>
 
       {fullscreenLyrics && (
-        <div className="fullscreen-lyrics" onClick={exitFullscreenLyrics}>
-          {coverUrl && <img className="fsl-bg" src={coverUrl} alt="" />}
-          <div className="fsl-overlay" />
-          <div className="fsl-content">
-            <div className="fsl-track">
-              <span className="fsl-title">{currentTrack.title || currentTrack.filename}</span>
-              {currentTrack.artist && <span className="fsl-artist">{currentTrack.artist}</span>}
-            </div>
-            {lyrics.length > 0 ? (
-              <div className="fsl-body">
-                <div className="fsl-prev">{activeIndex > 0 ? lyrics[activeIndex - 1].text : ''}</div>
-                <div className="fsl-current">
-                  {Array.from(lyrics[Math.max(0, activeIndex)].text).map((ch, i) => (
-                    <span key={i} className={i < litCount ? 'fsl-lit' : ''}>{ch === ' ' ? '\u00A0' : ch}</span>
-                  ))}
-                </div>
-                {translateOn && translatedLines?.[Math.max(0, activeIndex)] && (
-                  <div className="fsl-trans">{translatedLines[Math.max(0, activeIndex)]}</div>
-                )}
-                <div className="fsl-next">{activeIndex + 1 < lyrics.length ? lyrics[activeIndex + 1].text : ''}</div>
-              </div>
-            ) : (
-              <div className="fsl-empty">{t('lyrics.none')}</div>
-            )}
-            <div className="fsl-hint">{t('playerPage.fullscreenHint')}</div>
-          </div>
-        </div>
+        <FullscreenLyrics
+          lyrics={lyrics}
+          translateOn={translateOn}
+          translatedLines={translatedLines}
+          coverUrl={coverUrl}
+          track={currentTrack}
+          onExit={exitFullscreenLyrics}
+        />
       )}
 
       {searchDialogOpen && (
