@@ -88,6 +88,7 @@ function AlbumCover({ album, tracks }: { album: string; tracks: MusicFile[] }): 
 
 export default function LibraryPage(): JSX.Element {
   const { tracks, loadTracks, configs, loadConfigs } = useMusicStore()
+  const tracksLoaded = useMusicStore((s) => s.tracksLoaded)
   const t = useT()
   const addToast = useToastStore((s) => s.addToast)
   const [pickerTracks, setPickerTracks] = useState<MusicFile[] | null>(null)
@@ -562,6 +563,11 @@ export default function LibraryPage(): JSX.Element {
     if (targets.length > 0) {
       await useMusicStore.getState().updateMetaBatch(targets, { artist: newName })
     }
+  }
+
+  // 首次加载中显示加载提示，避免闪现“暂无歌曲”
+  if (!tracksLoaded && tracks.length === 0) {
+    return <div className="page-loading">{t('common.loading')}</div>
   }
 
   return (

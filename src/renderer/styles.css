@@ -3935,3 +3935,13 @@ body {
   color: rgba(255, 255, 255, 0.32);
   letter-spacing: 0.06em;
 }
+
+/* 页面/路由加载占位（懒加载页面、首次加载曲库） */
+.page-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-secondary);
+  font-size: 14px;
+}

@@ -1,14 +1,15 @@
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { useThemeStore, lightenHex } from './stores/themeStore'
 import { useSkinStore } from './stores/skinStore'
-import ConfigPage from './pages/ConfigPage'
 import LibraryPage from './pages/LibraryPage'
-import PlayerPage from './pages/PlayerPage'
-import FavoritesPage from './pages/FavoritesPage'
-import PlaylistPage from './pages/PlaylistPage'
-import HistoryPage from './pages/HistoryPage'
-import StatsPage from './pages/StatsPage'
-import DuplicatesPage from './pages/DuplicatesPage'
+// 非首屏页面按需加载（路由级 code-split），缩小首屏 JS、加快启动
+const PlayerPage = lazy(() => import('./pages/PlayerPage'))
+const FavoritesPage = lazy(() => import('./pages/FavoritesPage'))
+const PlaylistPage = lazy(() => import('./pages/PlaylistPage'))
+const HistoryPage = lazy(() => import('./pages/HistoryPage'))
+const StatsPage = lazy(() => import('./pages/StatsPage'))
+const DuplicatesPage = lazy(() => import('./pages/DuplicatesPage'))
+const ConfigPage = lazy(() => import('./pages/ConfigPage'))
 import PlayerBar from './components/PlayerBar'
 import AudioEngine from './components/AudioEngine'
 import Sidebar from './components/Sidebar'
@@ -22,7 +23,7 @@ import { usePlaylistStore } from './stores/playlistStore'
 import { usePlayerStore } from './stores/playerStore'
 import { useMusicStore } from './stores/musicStore'
 import { useToastStore } from './stores/toastStore'
-import { useEffect, Component, useState } from 'react'
+import { useEffect, Component, useState, lazy, Suspense } from 'react'
 import type { MusicFile } from '../main/types'
 import { useT, t } from './i18n'
 
@@ -129,17 +130,19 @@ export default function App(): JSX.Element {
           <div className={`app-body${skin !== 'base' ? ` skin-${skin}` : ''}`}>
             <TitleBar />
             <main className="main-content">
-              <Routes>
-              <Route path="/" element={<LibraryPage />} />
-              <Route path="/player" element={<PlayerPage />} />
-              <Route path="/favorites" element={<FavoritesPage />} />
-              <Route path="/playlist" element={<PlaylistPage />} />
-              <Route path="/history" element={<HistoryPage />} />
-              <Route path="/recent" element={<Navigate to="/history" replace />} />
-              <Route path="/stats" element={<StatsPage />} />
-              <Route path="/duplicates" element={<DuplicatesPage />} />
-              <Route path="/config" element={<ConfigPage />} />
-              </Routes>
+              <Suspense fallback={<div className="page-loading">{t('common.loading')}</div>}>
+                <Routes>
+                <Route path="/" element={<LibraryPage />} />
+                <Route path="/player" element={<PlayerPage />} />
+                <Route path="/favorites" element={<FavoritesPage />} />
+                <Route path="/playlist" element={<PlaylistPage />} />
+                <Route path="/history" element={<HistoryPage />} />
+                <Route path="/recent" element={<Navigate to="/history" replace />} />
+                <Route path="/stats" element={<StatsPage />} />
+                <Route path="/duplicates" element={<DuplicatesPage />} />
+                <Route path="/config" element={<ConfigPage />} />
+                </Routes>
+              </Suspense>
             </main>
             <PlayerBar />
           </div>
