@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.8.1] - 2026-12-16
+
+### Changed
+- 性能优化：
+  - 启动加载：路由懒加载（非首屏页面独立 chunk）、PlayerBar/DesktopLyrics/QueuePanel 按需加载（首屏 JS 902KB→867KB）、首屏加载占位（不再闪「暂无歌曲」）、initDatabase 并行（sql.js wasm + 读数据库文件）
+  - 播放页：歌词区拆分（LyricsView / FullscreenLyrics 独立订阅 currentTime），时间更新不再重渲染整张播放页
+- 主进程新增启动阶段日志（[Boot] initDatabase / ipc / createWindow / ready-to-show 耗时）
+
 ## [1.8.0] - 2026-12-15
 
 ### Security

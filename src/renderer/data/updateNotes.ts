@@ -6,7 +6,13 @@ export interface UpdateNote {
 }
 
 export const UPDATE_NOTES: Record<string, UpdateNote> = {
-  '1.8.0': {
+  '1.8.1': {
+    changed: [
+      '启动更快：路由与组件按需加载（首屏 JS 902KB→867KB）、首屏加载占位、数据库初始化并行',
+      '播放页更流畅：歌词区独立渲染，播放时间更新不再带动整页重渲染'
+    ]
+  },
+'1.8.0': {
     changed: [
       '底层依赖升级：Electron 31→45（修复多项 critical 级安全漏洞）、vitest 5、electron-builder 26.18；功能与界面不变'
     ]
