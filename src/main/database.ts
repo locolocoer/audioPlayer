@@ -68,10 +68,16 @@ function flushSaveToDiskSync(): void {
 export async function initDatabase(): Promise<void> {
   dbPath = path.join(app.getPath('userData'), 'audioplayer.db')
 
-  const SQL = await initSqlJs()
+  // 并行：sql.js wasm 初始化与读取数据库文件同时进行，减少启动串行等待
+  const dbExists = fs.existsSync(dbPath)
+  const [SQL, fileBuffer] = await Promise.all([
+    initSqlJs(),
+    dbExists
+      ? fs.promises.readFile(dbPath).catch(() => null)
+      : Promise.resolve(null)
+  ])
 
-  if (fs.existsSync(dbPath)) {
-    const fileBuffer = fs.readFileSync(dbPath)
+  if (fileBuffer && fileBuffer.length > 0) {
     db = new SQL.Database(fileBuffer)
   } else {
     db = new SQL.Database()
