@@ -33,6 +33,7 @@ if (process.env.FEIYU_TEST_USERDATA) {
 }
 
 let mainWindow: BrowserWindow | null = null
+let bootT0 = 0
 let miniWindow: BrowserWindow | null = null
 let lyricsWindow: BrowserWindow | null = null
 let tray: Tray | null = null
@@ -291,7 +292,10 @@ function createWindow(): void {
       nodeIntegration: false
     }
   })
-  mainWindow.on('ready-to-show', () => mainWindow?.show())
+  mainWindow.on('ready-to-show', () => {
+    if (bootT0) console.log(`[Boot] ready-to-show ${Date.now() - bootT0}ms`)
+    mainWindow?.show()
+  })
 
   mainWindow.on('closed', () => { mainWindow = null })
 
@@ -904,10 +908,13 @@ function registerPlayerIpc(): void {
 }
 
 app.whenReady().then(async () => {
+  const bootStart = Date.now()
+  bootT0 = bootStart
   console.log('[Player] 飞鱼音乐启动中...')
   app.setAppUserModelId('com.feiYuMusic.app')
   Menu.setApplicationMenu(null)
   await initDatabase()
+  console.log(`[Boot] initDatabase ${Date.now() - bootStart}ms`)
   loadAppSettings()
   loadAiConfig()
   registerIpcHandlers()
@@ -919,6 +926,7 @@ app.whenReady().then(async () => {
   registerUpdateIpc()
   registerSystemIpc()
   setupAutoUpdater()
+  console.log(`[Boot] ipc registered ${Date.now() - bootStart}ms`)
   // 启动后自动检查更新（仅安装版；延迟避免影响启动）
   if (app.isPackaged) {
     setTimeout(() => {
@@ -926,6 +934,7 @@ app.whenReady().then(async () => {
     }, 5000)
   }
   createWindow()
+  console.log(`[Boot] createWindow ${Date.now() - bootStart}ms`)
   createTray()
   registerGlobalShortcuts()
   setupFolderWatchers()

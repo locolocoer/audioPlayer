@@ -10,12 +10,13 @@ const HistoryPage = lazy(() => import('./pages/HistoryPage'))
 const StatsPage = lazy(() => import('./pages/StatsPage'))
 const DuplicatesPage = lazy(() => import('./pages/DuplicatesPage'))
 const ConfigPage = lazy(() => import('./pages/ConfigPage'))
-import PlayerBar from './components/PlayerBar'
 import AudioEngine from './components/AudioEngine'
 import Sidebar from './components/Sidebar'
 import TitleBar from './components/TitleBar'
-import QueuePanel from './components/QueuePanel'
-import DesktopLyrics from './components/DesktopLyrics'
+// 非首屏组件按需加载：播放栏、队列面板、桌面歌词（独立窗口）不阻塞首屏
+const PlayerBar = lazy(() => import('./components/PlayerBar'))
+const QueuePanel = lazy(() => import('./components/QueuePanel'))
+const DesktopLyrics = lazy(() => import('./components/DesktopLyrics'))
 import Toaster from './components/Toaster'
 import Modal from './components/Modal'
 import UpdateNotesModal from './components/UpdateNotesModal'
@@ -118,7 +119,11 @@ export default function App(): JSX.Element {
   }, [])
 
   if (window.location.hash === '#lyrics') {
-    return <DesktopLyrics />
+    return (
+      <Suspense fallback={null}>
+        <DesktopLyrics />
+      </Suspense>
+    )
   }
 
   return (
@@ -144,9 +149,13 @@ export default function App(): JSX.Element {
                 </Routes>
               </Suspense>
             </main>
-            <PlayerBar />
+            <Suspense fallback={null}>
+              <PlayerBar />
+            </Suspense>
           </div>
-          <QueuePanel />
+          <Suspense fallback={null}>
+            <QueuePanel />
+          </Suspense>
         </div>
       </HashRouter>
       <Toaster />
