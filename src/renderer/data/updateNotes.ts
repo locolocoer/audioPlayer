@@ -6,6 +6,14 @@ export interface UpdateNote {
 }
 
 export const UPDATE_NOTES: Record<string, UpdateNote> = {
+  '1.9.0': {
+    added: [
+      '新增 macOS 支持：提供 Apple Silicon 与 Intel 通用安装包（dmg / zip）',
+      'macOS 使用系统原生红绿灯窗口按钮，支持应用菜单、菜单栏托盘图标与 ⌘ 快捷键',
+      '桌面歌词可在其他桌面与全屏应用之上显示',
+      'macOS 内置 universal 版 ffmpeg，FLAC 标签写回与转码兜底可用'
+    ]
+  },
   '1.8.1': {
     changed: [
       '启动更快：路由与组件按需加载（首屏 JS 902KB→867KB）、首屏加载占位、数据库初始化并行',
