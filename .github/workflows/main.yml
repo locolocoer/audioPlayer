@@ -178,7 +178,10 @@ jobs:
             npm run package:mac -- --publish never
           else
             echo "未配置签名证书：使用 ad-hoc 签名构建未公证的通用包"
-            npm run package:mac -- --publish never -c.mac.identity=- -c.mac.hardenedRuntime=false
+            # GitHub 会把未配置的 secret 注入为空字符串环境变量；electron-builder 看到空的 CSC_LINK
+            # 仍会尝试导入证书而失败（not a file），这里显式清掉，并禁用公证
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+            npm run package:mac -- --publish never -c.mac.identity=- -c.mac.hardenedRuntime=false -c.mac.notarize=false
           fi
 
       - name: Upload installer artifact
