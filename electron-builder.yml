@@ -20,12 +20,14 @@ nsis:
   allowToChangeInstallationDirectory: true
   artifactName: FeiYu-Music-Setup-${version}.${ext}
 mac:
-  icon: resources/icon-512.png
+  icon: resources/icon.icns
   target:
     - dmg
     - zip
   category: public.app-category.music
   artifactName: FeiYu-Music-${version}-${arch}.${ext}
+  # 有签名证书（CSC_LINK / CSC_KEY_PASSWORD）时由 electron-builder 自动签名并公证（APPLE_ID 等环境变量）
+  hardenedRuntime: true
 linux:
   icon: resources/icon-512.png
   target:

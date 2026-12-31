@@ -257,6 +257,11 @@ body {
   font-weight: 700;
 }
 
+/* macOS：窗口使用原生红绿灯（hiddenInset），侧边栏顶部让出按钮位置，避免 logo 被遮挡 */
+.platform-darwin .sidebar-logo {
+  padding-top: 48px;
+}
+
 .sidebar-logo-img {
   width: 28px;
   height: 28px;

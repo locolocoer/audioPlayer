@@ -2,6 +2,8 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { WebDAVConfig, MusicFile, ScanProgress, Playlist, ScanSettings, AppInfo, UpdateStatus } from '../main/types'
 
 const api = {
+  /** 当前运行平台（darwin / win32 / linux），渲染进程据此适配窗口与快捷键 */
+  platform: process.platform,
   webdav: {
     test: (config: WebDAVConfig): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('webdav:test', config),
     save: (config: WebDAVConfig): Promise<boolean> => ipcRenderer.invoke('webdav:save', config),

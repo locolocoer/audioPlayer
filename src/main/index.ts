@@ -14,6 +14,7 @@ import { buildBaseUrl, createWebDAVClient, downloadFile } from './webdav'
 import { setMainLang, getMainLang, mt } from './i18n'
 import { loadAiConfig, getAiConfig, saveAiConfig, aiChat, aiChatStream, testAiConnection } from './ai'
 import type { UpdateStatus } from './types'
+import { resolveFFmpeg } from './ffmpeg'
 
 declare const __COMMIT__: string
 
@@ -25,7 +26,9 @@ process.on('unhandledRejection', (reason) => {
   console.error('[Main] 未处理的 Promise 拒绝:', reason)
 })
 
-app.setName('feiyu-music')
+// 沿用既有数据目录名（Windows/Linux 已有 feiyu-music 数据目录，不能改名）；
+// macOS 为新增平台，使用 productName（FeiYu Music），与菜单栏/应用名保持一致
+if (process.platform !== 'darwin') app.setName('feiyu-music')
 
 // E2E 测试支持：指向临时 userData，自动化测试不污染真实数据库/设置
 if (process.env.FEIYU_TEST_USERDATA) {
@@ -42,6 +45,7 @@ const coversDir = path.join(app.getPath('userData'), 'covers')
 
 let closeBehavior: 'quit' | 'tray' = 'quit'
 let isQuitting = false
+const isMac = process.platform === 'darwin'
 
 function appSettingsPath(): string {
   return path.join(app.getPath('userData'), 'app-settings.json')
@@ -209,14 +213,53 @@ function registerUpdateIpc(): void {
 }
 
 function toggleWindowVisibility(): void {
-  const win = BrowserWindow.getAllWindows()[0]
-  if (!win) return
+  const win = getMainWindow()
+  if (!win) {
+    createWindow()
+    return
+  }
   if (win.isVisible()) {
     win.hide()
   } else {
+    if (win.isMinimized()) win.restore()
     win.show()
     win.focus()
   }
+}
+
+// macOS 必须有应用菜单，否则 Cmd+C/V/Q 等系统级快捷键与「关于/隐藏/退出」都不可用
+function setupAppMenu(): void {
+  if (!isMac) {
+    // Windows/Linux 沿用无菜单栏的界面
+    Menu.setApplicationMenu(null)
+    return
+  }
+  const template: Electron.MenuItemConstructorOptions[] = [
+    {
+      label: app.name,
+      submenu: [
+        { role: 'about', label: mt('menu.about') },
+        { type: 'separator' },
+        { role: 'hide', label: mt('menu.hide') },
+        { role: 'hideOthers', label: mt('menu.hideOthers') },
+        { role: 'unhide', label: mt('menu.showAll') },
+        { type: 'separator' },
+        { role: 'quit', label: mt('menu.quit') }
+      ]
+    },
+    { role: 'editMenu' },
+    {
+      label: mt('menu.playback'),
+      submenu: [
+        { label: mt('tray.playPause'), click: () => sendPlayerCommand('toggle') },
+        { label: mt('tray.prev'), click: () => sendPlayerCommand('prev') },
+        { label: mt('tray.next'), click: () => sendPlayerCommand('next') }
+      ]
+    },
+    { role: 'viewMenu' },
+    { role: 'windowMenu' }
+  ]
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
 
 function trayMenu(): Menu {
@@ -232,16 +275,24 @@ function trayMenu(): Menu {
 }
 
 function createTray(): void {
-  const icon = findResourceFile('icon.ico')
+  // macOS 使用模板图标（适配深浅色菜单栏与 Retina），其余平台使用 .ico
+  const icon = isMac
+    ? (findResourceFile('trayTemplate.png') || findResourceFile('icon.png'))
+    : findResourceFile('icon.ico')
   if (!icon) return
   tray = new Tray(icon)
   tray.setToolTip('飞鱼音乐')
-  tray.setContextMenu(trayMenu())
   tray.on('click', () => toggleWindowVisibility())
+  if (isMac) {
+    // macOS：左键切换显示/隐藏，右键（Ctrl+点击）弹出菜单
+    tray.on('right-click', () => tray?.popUpContextMenu(trayMenu()))
+  } else {
+    tray.setContextMenu(trayMenu())
+  }
 }
 
 function refreshTray(): void {
-  if (tray) tray.setContextMenu(trayMenu())
+  if (tray && !isMac) tray.setContextMenu(trayMenu())
 }
 
 function registerGlobalShortcuts(): void {
@@ -284,7 +335,10 @@ function createWindow(): void {
     minHeight: 600,
     title: '飞鱼音乐',
     icon: iconPath ?? undefined,
-    frame: false,
+    // macOS 使用原生红绿灯（隐藏式标题栏）；Windows/Linux 无边框 + 自绘按钮
+    ...(isMac
+      ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 16, y: 12 } }
+      : { frame: false }),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false,
@@ -348,6 +402,7 @@ function createMiniWindow(): void {
     }
   })
   miniWindow.setAlwaysOnTop(true, 'floating')
+  if (isMac) miniWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
   if (process.env.ELECTRON_RENDERER_URL) {
     miniWindow.loadURL(process.env.ELECTRON_RENDERER_URL + '#mini')
   } else {
@@ -386,6 +441,8 @@ function createLyricsWindow(): void {
     resizable: false,
     skipTaskbar: true,
     hasShadow: false,
+    // macOS 用 panel 让桌面歌词能浮在全屏应用之上
+    ...(isMac ? { type: 'panel' as const } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false,
@@ -394,6 +451,10 @@ function createLyricsWindow(): void {
     }
   })
   lyricsWindow.setAlwaysOnTop(true, 'screen-saver')
+  if (isMac) {
+    // 切到其他桌面/全屏应用时桌面歌词依然可见
+    lyricsWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+  }
   if (process.env.ELECTRON_RENDERER_URL) {
     lyricsWindow.loadURL(process.env.ELECTRON_RENDERER_URL + '#lyrics')
   } else {
@@ -555,6 +616,7 @@ function registerSystemIpc(): void {
       setMainLang(v)
       saveAppSettings()
       refreshTray()
+      setupAppMenu()
       // 桌面歌词是独立窗口，语言切换后同步其界面文案
       if (lyricsWindow && !lyricsWindow.isDestroyed()) {
         lyricsWindow.webContents.send('i18n:lang', v)
@@ -562,11 +624,6 @@ function registerSystemIpc(): void {
     }
     return getMainLang()
   })
-}
-
-function findFFmpeg(): string {
-  const name = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'
-  return findResourceFile(name) || 'ffmpeg'
 }
 
 // 跳过 44 字节 WAV 头，把 DTS 负载流式写入 .dts 文件（不整文件读入内存，
@@ -594,14 +651,14 @@ function writeDtsPayload(inputPath: string, dtsPath: string): Promise<void> {
 
 function transcodeToPCM(inputPath: string, outputPath: string): Promise<void> {
   return new Promise((resolve, reject) => {
-    execFile(findFFmpeg(), [
+    execFile(resolveFFmpeg(), [
       '-y', '-i', inputPath, '-acodec', 'pcm_s16le', '-ar', '44100', '-ac', '2', outputPath
     ], { timeout: 120000 }, (err) => {
       if (!err) { resolve(); return }
       // ffmpeg 直接转码失败：尝试 DTS-in-WAV 兜底
       const dtsPath = inputPath + '.dts'
       writeDtsPayload(inputPath, dtsPath).then(() => {
-        execFile(findFFmpeg(), [
+        execFile(resolveFFmpeg(), [
           '-y', '-f', 'dts', '-i', dtsPath, '-acodec', 'pcm_s16le', '-ar', '44100', '-ac', '2', outputPath
         ], { timeout: 120000 }, (err2) => {
           try { fs.unlinkSync(dtsPath) } catch { /* ignore */ }
@@ -911,8 +968,8 @@ app.whenReady().then(async () => {
   const bootStart = Date.now()
   bootT0 = bootStart
   console.log('[Player] 飞鱼音乐启动中...')
-  app.setAppUserModelId('com.feiYuMusic.app')
-  Menu.setApplicationMenu(null)
+  if (!isMac) app.setAppUserModelId('com.feiYuMusic.app')
+  setupAppMenu()
   await initDatabase()
   console.log(`[Boot] initDatabase ${Date.now() - bootStart}ms`)
   loadAppSettings()
@@ -939,7 +996,15 @@ app.whenReady().then(async () => {
   registerGlobalShortcuts()
   setupFolderWatchers()
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    // macOS 点击 Dock 图标：没有主窗口则重建，被隐藏/最小化则恢复
+    const win = getMainWindow()
+    if (!win) {
+      createWindow()
+      return
+    }
+    if (win.isMinimized()) win.restore()
+    win.show()
+    win.focus()
   })
 })
 

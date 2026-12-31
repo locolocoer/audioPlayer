@@ -21,6 +21,7 @@ function eventApi(): () => void {
 }
 
 const api = {
+  platform: 'win32',
   webdav: { test: ipcFn(), save: ipcFn(), list: ipcFn(), delete: ipcFn() },
   scan: {
     start: ipcFn(),

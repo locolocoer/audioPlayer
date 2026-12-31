@@ -60,9 +60,27 @@ export const useShortcutsStore = create<ShortcutsState>((set, get) => ({
 
 export function formatShortcut(e: KeyboardEvent): string {
   const parts: string[] = []
-  if (e.ctrlKey) parts.push('Ctrl')
+  // macOS 习惯用 Command；配置里统一记为 Ctrl，同一份快捷键配置可在各平台通用
+  if (e.ctrlKey || e.metaKey) parts.push('Ctrl')
   if (e.shiftKey) parts.push('Shift')
   if (e.altKey) parts.push('Alt')
   parts.push(e.code)
   return parts.join('+')
+}
+
+/** 把内部存储的快捷键格式转成当前平台的显示文本（macOS 用 ⌘ ⇧ ⌥ 符号） */
+export function displayShortcut(combo: string): string {
+  if (!combo) return ''
+  const isMac = typeof window !== 'undefined' && window.api?.platform === 'darwin'
+  if (!isMac) return combo
+  const symbols: Record<string, string> = {
+    Ctrl: '⌘',
+    Shift: '⇧',
+    Alt: '⌥',
+    ArrowRight: '→',
+    ArrowLeft: '←',
+    ArrowUp: '↑',
+    ArrowDown: '↓'
+  }
+  return combo.split('+').map((part) => symbols[part] ?? part).join('')
 }

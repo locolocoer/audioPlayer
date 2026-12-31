@@ -95,11 +95,30 @@ npm run build
 # 启动已构建产物（不重建）
 npm start
 
-# 打包安装程序（Windows）
+# 打包安装程序（当前平台）
 npm run package
+
+# 按平台打包
+npm run package:win    # Windows NSIS 安装包
+npm run package:mac    # macOS 通用包（arm64 + x64），输出 dmg + zip
+npm run package:linux  # Linux AppImage + deb
 ```
 
 > 提示：`npm start` 直接启动现有 `out/` 产物，不会重建；改代码后先 `npm run build`。
+
+### macOS 说明
+
+- 正式产物为 Universal（Apple Silicon + Intel）通用包，内置 universal 版 ffmpeg；源码中已包含 `.icns` 图标与模板化托盘图标。
+- 本地打包前可执行 `brew install ffmpeg`，或把 macOS 版 `ffmpeg` 放到 `resources/ffmpeg`（CI 会自动下载 arm64/x64 并用 `lipo` 合并）；两者都没有时，FLAC 标签写回等依赖 ffmpeg 的功能会提示缺少 FFmpeg。
+- 窗口使用系统原生红绿灯按钮；`Command` 可代替 `Ctrl` 使用快捷键（例如 `⌘+←/→` 上一首/下一首）。
+- CI 在未配置证书时以 ad-hoc 签名构建未公证包，首次打开需在「系统设置 → 隐私与安全性」中放行，或执行：
+
+  ```bash
+  xattr -dr com.apple.quarantine "/Applications/FeiYu Music.app"
+  ```
+
+- 在 GitHub 仓库 Secrets 中配置 `MAC_CSC_LINK`、`MAC_CSC_KEY_PASSWORD`、`APPLE_ID`、`APPLE_APP_SPECIFIC_PASSWORD`、`APPLE_TEAM_ID` 后，CI 会自动使用 Developer ID 签名并公证。
+- macOS 的自动更新（electron-updater）依赖正式签名，ad-hoc/未签名包无法应用更新。
 
 ---
 

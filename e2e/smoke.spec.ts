@@ -22,9 +22,10 @@ test.beforeAll(() => {
 
 test.beforeEach(async () => {
   app = await electron.launch({
-    // Linux CI（root/xvfb）：Electron 需要 --no-sandbox 与禁用共享内存/GPU，否则启动即崩溃
+    // Linux CI（root/xvfb）：Electron 需要 --no-sandbox 与禁用共享内存/GPU，否则启动即崩溃；
+    // 受限沙箱环境（如容器/CI 的 macOS）可设置 E2E_NO_SANDBOX=1 以同样方式启动
     args: [
-      ...(process.platform === 'linux' ? ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] : []),
+      ...(process.platform === 'linux' || process.env.E2E_NO_SANDBOX === '1' ? ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] : []),
       'out/main/index.js'
     ],
     cwd: path.join(__dirname, '..'),

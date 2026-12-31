@@ -5,7 +5,7 @@ import { useThemeStore } from '../stores/themeStore'
 import { useLyricsStyleStore } from '../stores/lyricsStyleStore'
 import { useSkinStore, SKINS } from '../stores/skinStore'
 import { useVisualizerStore } from '../stores/visualizerStore'
-import { useShortcutsStore, SHORTCUT_LABELS, formatShortcut } from '../stores/shortcutsStore'
+import { useShortcutsStore, SHORTCUT_LABELS, formatShortcut, displayShortcut } from '../stores/shortcutsStore'
 import type { ShortcutAction } from '../stores/shortcutsStore'
 import Modal from '../components/Modal'
 import type { WebDAVConfig, ScanSettings, AppInfo, UpdateStatus } from '../../main/types'
@@ -398,7 +398,7 @@ export default function ConfigPage(): JSX.Element {
             <span className="settings-label">{t(SHORTCUT_LABELS[action])}</span>
             <div className="settings-controls">
               <button className={`btn btn-sm${recording === action ? ' btn-primary' : ''}`} onClick={() => setRecording(action)}>
-                {recording === action ? t('settings.pressNewKey') : (shortcuts[action] || t('settings.notSet'))}
+                {recording === action ? t('settings.pressNewKey') : (displayShortcut(shortcuts[action]) || t('settings.notSet'))}
               </button>
             </div>
           </div>

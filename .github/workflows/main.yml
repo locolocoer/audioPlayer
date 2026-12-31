@@ -55,6 +55,8 @@ jobs:
             ffmpeg_url_backup: https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz
             ffmpeg_archive: tarxz
             ffmpeg_out: resources/ffmpeg
+          - name: macos
+            os: macos-latest
 
     steps:
       - name: Checkout
@@ -101,7 +103,7 @@ jobs:
           Write-Host "ffmpeg bundled: $out ($($bin.Length) bytes)"
 
       - name: Bundle platform ffmpeg (linux)
-        if: matrix.name != 'windows'
+        if: matrix.name == 'linux'
         shell: bash
         run: |
           set -e
@@ -131,11 +133,53 @@ jobs:
           fi
           ls -la resources/
 
+      - name: Bundle universal ffmpeg (macOS)
+        if: matrix.name == 'macos'
+        shell: bash
+        run: |
+          set -e
+          WORK="$RUNNER_TEMP/ffmpeg-mac"
+          rm -rf "$WORK" && mkdir -p "$WORK"
+          # ffmpeg-static 的 macOS 预编译二进制：分别下载 arm64 / x64，再用 lipo 合并为通用二进制
+          curl -sSLf --retry 5 --retry-delay 5 --retry-all-errors -o "$WORK/ffmpeg-arm64.gz" \
+            "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.0/ffmpeg-darwin-arm64.gz"
+          curl -sSLf --retry 5 --retry-delay 5 --retry-all-errors -o "$WORK/ffmpeg-x64.gz" \
+            "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.0/ffmpeg-darwin-x64.gz"
+          gunzip -c "$WORK/ffmpeg-arm64.gz" > "$WORK/ffmpeg-arm64"
+          gunzip -c "$WORK/ffmpeg-x64.gz" > "$WORK/ffmpeg-x64"
+          chmod +x "$WORK"/ffmpeg-*
+          lipo -create -output resources/ffmpeg "$WORK/ffmpeg-arm64" "$WORK/ffmpeg-x64"
+          chmod +x resources/ffmpeg
+          lipo -archs resources/ffmpeg
+          ./resources/ffmpeg -version | head -n 1
+          ls -la resources/
+
       - name: Build
         run: npm run build
 
-      - name: Package installer
+      - name: Package installer (Windows / Linux)
+        if: matrix.name != 'macos'
         run: npm run package -- --publish never
+
+      - name: Package installer (macOS, universal)
+        if: matrix.name == 'macos'
+        shell: bash
+        env:
+          # 配置了这些 secrets 就自动走 Developer ID 签名 + 公证；未配置则用 ad-hoc 签名产出可本地运行的未公证包
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -e
+          if [ -n "$CSC_LINK" ]; then
+            echo "使用 Developer ID 证书签名（如配置了 APPLE_* 环境变量则自动公证）"
+            npm run package:mac -- --publish never
+          else
+            echo "未配置签名证书：使用 ad-hoc 签名构建未公证的通用包"
+            npm run package:mac -- --publish never -c.mac.identity=- -c.mac.hardenedRuntime=false
+          fi
 
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4

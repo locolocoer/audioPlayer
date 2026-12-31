@@ -1,5 +1,19 @@
 # Changelog
 
+## [未发布]
+
+### Added
+- macOS 支持：
+  - 新增 macOS 打包（dmg + zip，universal 通用包）与 CI 构建，自动下载并合并 arm64/x64 ffmpeg
+  - 窗口改用系统原生红绿灯（hiddenInset）、补齐应用菜单（编辑 / 播放控制 / 视图 / 窗口）、模板化托盘图标，点击 Dock 图标可恢复隐藏的窗口
+  - 桌面歌词窗口与迷你播放器在 macOS 其他桌面 / 全屏应用下保持可见
+  - 快捷键支持 Command（⌘），与既有 Ctrl 配置等价
+  - FLAC 标签写回与转码兜底在 macOS 使用内置 ffmpeg，未内置时回退系统 PATH 中的 ffmpeg
+- 可选的 macOS 签名与公证：配置 `MAC_CSC_LINK` / `MAC_CSC_KEY_PASSWORD` / `APPLE_ID` / `APPLE_APP_SPECIFIC_PASSWORD` / `APPLE_TEAM_ID` 后 CI 自动签名并公证
+
+### Changed
+- `npm start` 改为跨平台命令，Windows 如需设置 UTF-8 代码页请使用 `npm run start:win`
+
 ## [1.8.1] - 2026-12-16
 
 ### Changed
